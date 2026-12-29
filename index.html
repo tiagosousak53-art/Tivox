@@ -111,27 +111,29 @@ function classify(name,group,line='',url=''){
  const hasEpisode=/(?:\bs\d{1,2}\s*e\d{1,3}\b|\b\d{1,2}x\d{1,3}\b|\b(?:temporada|season)\s*\d+|\b(?:epis[oó]dio|episode)\s*\d+)/i.test(all);
  const liveGroup=/(?:^|[\s|/_>.-])(canais?(?:\s*ao\s*vivo)?|tv\s*ao\s*vivo|live(?:\s*tv)?|iptv|esportes?|sports?|not[ií]cias?|news|abertos?|r[aá]dios?)(?:$|[\s|/_>.-])/i.test(g);
  const livePath=/(?:\/live\/|type=live|category=live|\/channel\/|\/channels\/)/i.test(u);
- const channelName=/(?:^|[\s|._-])(ao vivo|tv|hd\s*\d{0,2}|canal|globo|sbt|record|band|espn|sportv|premiere|discovery|telecine|cnn|bbc|cartoon|nickelodeon|fox sports)(?:$|[\s|._-])/i.test(n);
+ const channelName=/(?:^|[\s|._-])(ao vivo|tv\s*ao\s*vivo|canal|globo|sbt|record|band|espn|sportv|premiere|discovery|telecine|cnn|bbc|cartoon|nickelodeon|fox sports)(?:$|[\s|._-])/i.test(n);
  const seriesGroup=/(?:^|[\s|/_>.-])(s[eé]ries?|series?|tv\s*shows?|shows?|temporadas?|seasons?|novelas?|animes?|doramas?)(?:$|[\s|/_>.-])/i.test(g);
- const movieGroup=/(?:^|[\s|/_>.-])(filmes?|movies?|vod|video\s*on\s*demand|cinema|filmoteca|lan[cç]amentos?)(?:$|[\s|/_>.-])/i.test(g);
+ const movieGroup=/(?:^|[\s|/_>.-])(filmes?|movies?|vod|video\s*on\s*demand|cinema|filmoteca|lan[cç]amentos?|longas?)(?:$|[\s|/_>.-])/i.test(g);
  const seriesPath=/(?:\/series\/|\/tvshow\/|\/shows\/|type=series|category=series)/i.test(u);
  const moviePath=/(?:\/movie\/|\/movies\/|\/vod\/|type=movie|category=movie)/i.test(u);
- // Canais e caminhos ao vivo têm prioridade: nunca viram séries por um nome/grupo confuso.
- if(liveGroup||livePath)return 'live';
+ // Sinais inequívocos de TV ao vivo têm prioridade para impedir canais na aba Séries.
+ if(livePath)return 'live';
+ if(liveGroup&&!movieGroup&&!seriesGroup&&!/live\s+action/i.test(g))return 'live';
+ // Um grupo/caminho explicitamente VOD é mais confiável que palavras soltas no título.
+ if(movieGroup||moviePath)return 'movie';
  if(!hasEpisode&&channelName)return 'live';
  if(hasEpisode&&(seriesGroup||seriesPath||!movieGroup))return 'series';
- if(movieGroup||moviePath)return 'movie';
  if(seriesGroup||seriesPath)return 'unknown';
- if(liveGroup||livePath)return 'live';
  if(/\.(mp4|mkv|avi|mov|m4v|mpg|mpeg|webm)(?:$|[?#])/i.test(u))return hasEpisode?'series':'movie';
  if(/\.(ts)(?:$|[?#])/i.test(u))return 'live';
  if(/\.(m3u8)(?:$|[?#])/i.test(u)&&/(\b(canais?|tv|live|esporte|not[ií]cia)\b)/i.test(n+' '+g))return 'live';
  return 'unknown';
 }
 function parseEpisodeInfo(name,group=''){let raw=String(name||'').replace(/[._]+/g,' ').replace(/\s+/g,' ').trim(),m=raw.match(/(?:\bS(\d{1,2})\s*E(\d{1,3})\b|\b(\d{1,2})x(\d{1,3})\b|\b(?:temporada|season)\s*(\d{1,2})\D{0,12}(?:epis[oó]dio|episode|ep)?\s*(\d{1,3})\b|\b(?:epis[oó]dio|episode|ep)\s*(\d{1,3})\b)/i),season=0,episode=0,showName=raw,episodeTitle='';if(m){season=Number(m[1]||m[3]||m[5]||0);episode=Number(m[2]||m[4]||m[6]||m[7]||0);showName=raw.slice(0,m.index).replace(/[\s|–—:._-]+$/,'').trim()||String(group||'').split(/[|/›>-]/).filter(Boolean).pop()?.trim()||raw;episodeTitle=raw.slice(m.index+m[0].length).replace(/^[\s|–—:._-]+/,'').trim()}else{let parts=String(group||'').split(/[|/›>-]/).map(x=>x.trim()).filter(Boolean);if(parts.length>1)showName=parts[parts.length-1];else showName=raw.replace(/\s*[-|:]\s*(?:epis[oó]dio|episode|ep)\s*\d+.*$/i,'').trim()||raw}let normalized=showName.toLowerCase().replace(/\b(temporada|season)\s*\d+\b/g,'').replace(/\s+/g,' ').trim();return {showName,season,episode,episodeTitle,seriesKey:normalized}}
-function cleanMovieTitle(value){return String(value||'').replace(/[._]+/g,' ').replace(/\[[^\]]*\]/g,' ').replace(/\((?=[^)]*(?:2160p|4k|uhd|1080p|full\s*hd|fhd|720p|hd|dublado|legendado|dual\s*audio|hevc|h\.?265|x265|web\s*dl))[^)]*\)/ig,' ').replace(/\b(2160p|4k|uhd|ultra\s*hd|1080p|full\s*hd|fhd|720p|hd|480p|sd|hdr10?|dolby\s*vision|web\s*dl|webdl|webrip|bluray|blu\s*ray|brrip|bdrip|hdtv|dvdrip|hevc|h\.?265|x265|h\.?264|x264|aac|dublado|dublada|dual\s*audio|dual|multi\s*audio|legendado|legendada|leg|pt\s*br|portugu[eê]s|original|ingl[eê]s|espanhol|espanhol\s*latino)\b/ig,' ').replace(/\s+/g,' ').replace(/[\s|–—:._-]+$/,'').trim()}
+function cleanMovieTitle(value){return String(value||'').replace(/[._]+/g,' ').replace(/\[(?=[^\]]*(?:2160p|4k|uhd|1080p|full\s*hd|fhd|720p|480p|dublado|legendado|dual|pt\s*br|hevc|x265|web\s*dl))[^\]]*\]/ig,' ').replace(/\((?=[^)]*(?:2160p|4k|uhd|1080p|full\s*hd|fhd|720p|hd|dublado|legendado|dual\s*audio|hevc|h\.?265|x265|web\s*dl))[^)]*\)/ig,' ').replace(/\b(2160p|4k|uhd|ultra\s*hd|1080p|full\s*hd|fhd|720p|hd|480p|sd|hdr10?|dolby\s*vision|web\s*dl|webdl|webrip|bluray|blu\s*ray|brrip|bdrip|hdtv|dvdrip|hevc|h\.?265|x265|h\.?264|x264|aac|dublado|dublada|dual\s*audio|dual|multi\s*audio|legendado|legendada|leg|pt\s*br|portugu[eê]s|original|ingl[eê]s|espanhol(?:\s*latino)?)\b/ig,' ').replace(/\s+/g,' ').replace(/[\s|–—:._-]+$/,'').trim()}
+function movieYear(value){let m=String(value||'').match(/\b(19\d{2}|20\d{2})\b/);return m?m[1]:''}
 function movieVariantLabel(x){let t=(x.displayName||x.name||'')+' '+(x.group||'')+' '+(x.url||'');let q=/2160p|4k|uhd/i.test(t)?'4K':/1080p|full\s*hd|fhd/i.test(t)?'Full HD':/720p/i.test(t)?'HD 720p':/480p|sd/i.test(t)?'SD':'Qualidade automática';let a=/dublado|dublada|pt[ ._-]?br|portugu[eê]s/i.test(t)?'Dublado':/legendado|legendada|\bleg\b/i.test(t)?'Legendado':/dual\s*audio|dual|multi\s*audio/i.test(t)?'Dual áudio':'Áudio original';return q+' · '+a}
-function movieGroups(){let map=new Map();for(const item of catalog.filter(x=>x.kind==='movie')){let title=cleanMovieTitle(item.displayName||item.name)||item.name||'Filme';let key=title.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();if(!map.has(key))map.set(key,{id:'movie_'+keyFor(key,key),kind:'movie',name:title,showName:title,group:item.group,logo:item.logo,tmdb:item.tmdb,variants:[]});let g=map.get(key);g.variants.push(item);if(!g.logo&&item.logo)g.logo=item.logo;if(!g.tmdb&&item.tmdb)g.tmdb=item.tmdb}for(const g of map.values()){let seen=new Set();g.variants=g.variants.filter(v=>{let k=v.url+'|'+movieVariantLabel(v);if(seen.has(k))return false;seen.add(k);v.variantLabel=movieVariantLabel(v);return true});g.variants.sort((a,b)=>{let rank=x=>/4K/.test(x.variantLabel)?4:/Full HD/.test(x.variantLabel)?3:/HD 720/.test(x.variantLabel)?2:1;return rank(b)-rank(a)})}return [...map.values()]}
+function movieGroups(){let map=new Map();for(const item of catalog.filter(x=>x.kind==='movie')){let source=item.displayName||item.name||'Filme',title=cleanMovieTitle(source)||cleanMovieTitle(item.name)||source;let year=movieYear(source)||movieYear(item.name),keyBase=title.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(),key=keyBase+(year?' '+year:'');if(!map.has(key))map.set(key,{id:'movie_'+keyFor(key,key),kind:'movie',name:title,showName:title,year,group:item.group,logo:item.logo,tmdb:item.tmdb,variants:[]});let g=map.get(key);g.variants.push(item);if(!g.logo&&item.logo)g.logo=item.logo;if(!g.tmdb&&item.tmdb)g.tmdb=item.tmdb}for(const g of map.values()){let seen=new Set();g.variants=g.variants.filter(v=>{let k=v.url+'|'+movieVariantLabel(v);if(seen.has(k))return false;seen.add(k);v.variantLabel=movieVariantLabel(v);return true});g.variants.sort((a,b)=>{let rank=x=>/4K/.test(x.variantLabel)?4:/Full HD/.test(x.variantLabel)?3:/HD 720/.test(x.variantLabel)?2:1;return rank(b)-rank(a)})}return [...map.values()]}
 function seriesGroups(){let map=new Map();for(const ep of catalog.filter(x=>x.kind==='series')){let key=(ep.seriesKey||ep.showName||ep.name).toLowerCase().replace(/\s+/g,' ').trim();if(!map.has(key))map.set(key,{id:'show_'+keyFor(key,key),kind:'series',name:ep.showName||ep.name,group:ep.group,episodes:[],logo:ep.logo,tmdb:ep.tmdb});let g=map.get(key);g.episodes.push(ep);if(!g.logo&&ep.logo)g.logo=ep.logo;if(!g.tmdb&&ep.tmdb)g.tmdb=ep.tmdb}for(const g of map.values())g.episodes.sort((a,b)=>(a.season||0)-(b.season||0)||(a.episode||0)-(b.episode||0)||a.name.localeCompare(b.name,'pt-BR'));return [...map.values()]}
 function keyFor(name,url){return btoa(unescape(encodeURIComponent(name+'|'+url))).replace(/[^a-z0-9]/gi,'').slice(0,32)}
 function renderChannels(q=channelQuery){channelQuery=q;let filtered=channels.filter(c=>(activeCategory==='Todos'||c.group===activeCategory||activeCategory==='Favoritos'&&favorites.includes(c.id))&&String(c.name).toLowerCase().includes(q.toLowerCase()));let shown=filtered.slice(0,channelLimit);$('channels').innerHTML=filtered.length?shown.map((c,i)=>`<button class="channel" onclick="playChannelById('${c.id}')"><span class="channel-num">${i+1}</span><span class="channel-logo">${c.logo?`<img src="${escAttr(c.logo)}" style="width:27px;height:27px;object-fit:contain" onerror="this.remove()">`:'▶'}</span><span class="channel-name">${esc(c.name)}</span></button>`).join('')+(filtered.length>shown.length?`<button class="load-more" onclick="channelLimit+=${CHANNEL_PAGE};renderChannels()">Carregar mais ${Math.min(CHANNEL_PAGE,filtered.length-shown.length)} canais (${shown.length} de ${filtered.length.toLocaleString('pt-BR')})</button>`:''):'<div class="empty">Nenhum canal identificado nesta lista.</div>'}
@@ -151,37 +153,35 @@ function selectCategory(name,el){activeCategory=name;document.querySelectorAll('
 function filterList(id,q){$(id).querySelectorAll('button').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q.toLowerCase())?'flex':'none')}
 function filterPosters(id,q){gridQueries[id]=q;let src=gridSources[id]||[];let filtered=q?src.filter(x=>(x.tmdb?.title||x.name||x.showName||'').toLowerCase().includes(q.toLowerCase())):src;gridLimits[id]=PAGE_SIZE;renderGrid(id,filtered,true)}
 function chooseShelf(el,id){el.parentElement.querySelectorAll('.side-item').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');let label=el.textContent.trim().toLowerCase();let items=id==='movieGrid'?movieGroups():seriesGroups();if(label.includes('favoritos'))items=items.filter(x=>favorites.includes(x.id)||x.variants?.some(v=>favorites.includes(v.id))||x.episodes?.some(e=>favorites.includes(e.id)));else if(label.includes('continue'))items=items.filter(x=>x.episodes?x.episodes.some(e=>history.some(h=>h.id===e.id)):history.some(h=>h.id===x.id));renderGrid(id,items)}
+async function searchTMDB(type,title,year=''){
+ const base=cleanMovieTitle(title)||String(title||'').trim();if(!base)return null;
+ const queries=[{lang:'pt-BR',q:base},{lang:'en-US',q:base}];
+ for(const item of queries){
+  try{
+   let endpoint=`https://api.themoviedb.org/3/search/${type}?api_key=${TMDB_KEY}&language=${item.lang}&include_adult=false&query=${encodeURIComponent(item.q)}`;
+   if(year&&type==='movie')endpoint+=`&year=${encodeURIComponent(year)}`;
+   const res=await fetch(endpoint);if(!res.ok)continue;const data=await res.json();let results=data.results||[];if(!results.length)continue;
+   const norm=v=>cleanMovieTitle(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();const target=norm(base);
+   results.sort((a,b)=>{let at=norm(a.title||a.name||''),bt=norm(b.title||b.name||'');let score=x=>x===target?4:x.startsWith(target)||target.startsWith(x)?2:0;let sy=x=>year&&String(x.release_date||x.first_air_date||'').startsWith(year)?1:0;return (score(bt)+sy(b))-(score(at)+sy(a))});
+   let match=results[0];if(!match)continue;
+   return {id:match.id,type,title:match.title||match.name,overview:match.overview||'',poster:match.poster_path?`https://image.tmdb.org/t/p/w500${match.poster_path}`:'',backdrop:match.backdrop_path?`https://image.tmdb.org/t/p/w1280${match.backdrop_path}`:'',date:match.release_date||match.first_air_date||'',rating:match.vote_average||''};
+  }catch(e){console.warn('TMDB busca:',e)}
+ }
+ return null;
+}
 async function enrichCatalog(){
-  // Limita consultas para não sobrecarregar listas com dezenas de milhares de itens.
-  const cache=new Map();
-  let count=0;
-  for(const item of catalog){
-    if(item.tmdb||!item.name)continue;
-    const type=item.kind==='series'?'tv':'movie';
-    const clean=(item.showName||item.name).replace(/[._]/g,' ').replace(/\b(1080p|720p|4k|hdrip|web-dl|dublado|legendado)\b/ig,' ').trim();
-    const key=type+'|'+clean.toLowerCase();
-    if(cache.has(key)){item.tmdb=cache.get(key);continue;}
-    if(count>=60)break;
-    count++;
-    try{
-      const url=`https://api.themoviedb.org/3/search/${type}?api_key=${TMDB_KEY}&language=${TMDB_LANG}&query=${encodeURIComponent(clean)}`;
-      const res=await fetch(url);
-      if(!res.ok)continue;
-      const data=await res.json();
-      const match=(data.results||[])[0];
-      if(!match)continue;
-      item.tmdb={id:match.id,type,title:match.title||match.name,overview:match.overview||'',poster:match.poster_path?`https://image.tmdb.org/t/p/w500${match.poster_path}`:'',backdrop:match.backdrop_path?`https://image.tmdb.org/t/p/w1280${match.backdrop_path}`:'',date:match.release_date||match.first_air_date||'',rating:match.vote_average||''};
-      cache.set(key,item.tmdb);
-      for(const other of catalog){
-        if(other!==item&&!other.tmdb){
-          const otherType=other.kind==='series'?'tv':'movie';
-          const otherName=(other.showName||other.name||'').replace(/[._]/g,' ').replace(/\b(1080p|720p|4k|hdrip|web-dl|dublado|legendado)\b/ig,' ').trim().toLowerCase();
-          if(otherType+'|'+otherName===key)other.tmdb=item.tmdb;
-        }
-      }
-      renderCatalog();
-    }catch(e){console.warn('TMDB:',e);}
-  }
+ // Pesquisa por título de exibição e por obra agrupada: tvg-name pode ser um ID técnico, não o título do filme.
+ const groups=[...movieGroups(),...seriesGroups()];let count=0;
+ for(const group of groups){
+  const members=group.kind==='movie'?group.variants:group.episodes;
+  if(group.tmdb){for(const m of members)if(!m.tmdb)m.tmdb=group.tmdb;continue}
+  const title=group.kind==='movie'?(group.variants[0]?.displayName||group.name):(group.name||group.episodes[0]?.displayName||group.episodes[0]?.name);
+  if(!title)continue;if(count>=120)break;count++;
+  const tmdb=await searchTMDB(group.kind==='series'?'tv':'movie',title,group.year||movieYear(title));
+  if(!tmdb)continue;
+  group.tmdb=tmdb;for(const m of members)m.tmdb=tmdb;
+  renderCatalog();
+ }
 }
 function renderCatalog(){renderGrid('movieGrid',movieGroups());renderGrid('seriesGrid',seriesGroups());renderContinue('homeContinue')}
 function renderGrid(id,items,alreadyFiltered=false){let el=$(id);if(!el)return;gridSources[id]=items;let q=gridQueries[id]||'';let filtered=alreadyFiltered?items:(q?items.filter(x=>(x.tmdb?.title||x.name||x.showName||'').toLowerCase().includes(q.toLowerCase())):items);let limit=gridLimits[id]||PAGE_SIZE,shown=filtered.slice(0,limit);el.innerHTML=filtered.length?shown.map(x=>{let title=x.tmdb?.title||x.name,poster=x.tmdb?.poster||x.logo,epList=x.episodes||[],progressItems=epList.length?epList.filter(e=>history.some(h=>h.id===e.id)):[],pct=epList.length&&progressItems.length?Math.max(...progressItems.map(e=>{let h=history.find(z=>z.id===e.id);return h?.duration?Math.round(h.time/h.duration*100):0})):history.find(h=>h.id===x.id)?.duration?Math.min(100,Math.round(history.find(h=>h.id===x.id).time/history.find(h=>h.id===x.id).duration*100)):0;return `<article class="poster" tabindex="0" onclick="openDetails('${x.id}')"><div class="cover">${poster?`<img src="${escAttr(poster)}" loading="lazy" onerror="this.style.display='none'">`:''}<b>${esc(title)}</b></div><div class="poster-title">${esc(title)}</div>${epList.length?`<div class="poster-title muted">${epList.length} episódio(s)</div>`:''}${pct?`<div class="progress-track"><i style="width:${pct}%"></i></div>`:''}</article>`}).join('')+(filtered.length>shown.length?`<button class="load-more" onclick="gridLimits['${id}']=(${limit}+${PAGE_SIZE});renderGrid('${id}',gridSources['${id}'])">Carregar mais (${shown.length} de ${filtered.length.toLocaleString('pt-BR')})</button>`:''):'<div class="empty" style="grid-column:1/-1">Nenhum conteúdo classificado nesta categoria. Confira a identificação da lista M3U.</div>'}
